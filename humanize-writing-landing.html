@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Humanize Writing — a free Claude skill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EAE4D6;
+    --paper-dark:#DED5C1;
+    --ink:#221D16;
+    --ink-soft:#4A4238;
+    --delete:#A6362C;
+    --insert:#1F5C57;
+    --rule:#C9BFA9;
+    --gold:#B4842A;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Source Serif 4', serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .bg-noise{
+    position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.35;
+    background-image:radial-gradient(var(--rule) 0.6px, transparent 0.6px);
+    background-size:14px 14px;
+  }
+  .wrap{position:relative; z-index:1; max-width:920px; margin:0 auto; padding:0 28px;}
+
+  /* Header */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:28px 0 20px; border-bottom:1px solid var(--rule);
+  }
+  .brand{
+    font-family:'IBM Plex Mono', monospace; font-size:13px; letter-spacing:.06em;
+    color:var(--ink-soft); text-transform:uppercase;
+  }
+  .brand b{color:var(--ink);}
+  .stamp{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:.08em;
+    color:var(--insert); border:1px solid var(--insert); padding:4px 10px;
+    transform:rotate(-2deg); border-radius:2px; text-transform:uppercase;
+  }
+
+  /* Hero */
+  .hero{padding:64px 0 40px;}
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace; font-size:13px; color:var(--delete);
+    text-transform:uppercase; letter-spacing:.08em; margin-bottom:18px;
+  }
+  h1{
+    font-size:clamp(34px, 5.4vw, 58px); line-height:1.06; margin:0 0 28px;
+    font-weight:700; letter-spacing:-0.01em;
+  }
+  h1 em{font-style:italic; color:var(--insert);}
+  .sub{
+    font-family:'Inter', sans-serif; font-size:17px; line-height:1.6;
+    color:var(--ink-soft); max-width:560px; margin:0 0 40px;
+  }
+
+  /* Redline editor block — the signature element */
+  .manuscript{
+    background:var(--paper-dark); border:1px solid var(--rule); border-radius:4px;
+    padding:32px 36px; margin:0 0 44px; position:relative;
+    box-shadow:0 1px 0 rgba(34,29,22,.05);
+  }
+  .manuscript::before{
+    content:"DRAFT — MARKED UP"; position:absolute; top:-11px; left:28px;
+    background:var(--paper); padding:0 8px; font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px; letter-spacing:.1em; color:var(--ink-soft);
+  }
+  .line{
+    font-family:'IBM Plex Mono', monospace; font-size:16.5px; line-height:2.05;
+    color:var(--ink-soft);
+  }
+  .strike{
+    color:var(--delete); text-decoration:line-through; text-decoration-thickness:1.5px;
+    text-decoration-color:var(--delete); opacity:.75;
+  }
+  .insert{
+    font-family:'Source Serif 4', serif; font-style:italic; font-weight:600;
+    color:var(--insert); border-bottom:1.5px solid var(--insert); padding-bottom:1px;
+  }
+  .caret{
+    display:inline-block; width:2px; height:1em; background:var(--insert);
+    vertical-align:-2px; animation:blink 1s step-end infinite;
+  }
+  @keyframes blink{50%{opacity:0;}}
+
+  /* CTA */
+  .cta-row{display:flex; align-items:center; gap:18px; flex-wrap:wrap;}
+  .btn{
+    font-family:'Inter', sans-serif; font-weight:600; font-size:15.5px;
+    background:var(--ink); color:var(--paper); border:none;
+    padding:16px 26px; border-radius:3px; cursor:pointer;
+    display:inline-flex; align-items:center; gap:10px;
+    transition:transform .15s ease, background .15s ease;
+    text-decoration:none;
+  }
+  .btn:hover{background:#000; transform:translateY(-1px);}
+  .btn:active{transform:translateY(0);}
+  .btn svg{width:16px; height:16px;}
+  .meta{font-family:'IBM Plex Mono', monospace; font-size:12.5px; color:var(--ink-soft);}
+
+  /* Section: what it does */
+  .section{padding:52px 0; border-top:1px solid var(--rule);}
+  .section h2{
+    font-size:26px; margin:0 0 30px; font-weight:700;
+  }
+  .fixes{
+    display:grid; grid-template-columns:repeat(3, 1fr); gap:22px;
+  }
+  @media(max-width:720px){.fixes{grid-template-columns:1fr;}}
+  .fix{
+    padding:22px 20px; background:var(--paper-dark); border:1px solid var(--rule); border-radius:4px;
+  }
+  .fix .tag{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--delete);
+    text-transform:uppercase; letter-spacing:.06em; margin-bottom:10px; display:block;
+  }
+  .fix p{
+    font-family:'Inter', sans-serif; font-size:14.5px; line-height:1.55; color:var(--ink);
+    margin:0;
+  }
+  .fix .before{color:var(--delete); text-decoration:line-through; opacity:.7; font-size:13px; font-family:'IBM Plex Mono',monospace; display:block; margin-bottom:6px;}
+  .fix .after{color:var(--insert); font-style:italic; font-size:13.5px; display:block;}
+
+  /* How to install */
+  .steps{counter-reset:step;}
+  .step{
+    display:flex; gap:18px; padding:18px 0; border-bottom:1px dashed var(--rule);
+  }
+  .step:last-child{border-bottom:none;}
+  .step .num{
+    counter-increment:step; font-family:'IBM Plex Mono', monospace; font-size:13px;
+    color:var(--insert); border:1px solid var(--insert); border-radius:50%;
+    width:26px; height:26px; min-width:26px; display:flex; align-items:center; justify-content:center;
+  }
+  .step .num::before{content: counter(step, decimal-leading-zero);}
+  .step p{font-family:'Inter', sans-serif; font-size:15px; line-height:1.55; margin:0; color:var(--ink);}
+  .step code{
+    font-family:'IBM Plex Mono', monospace; background:var(--paper-dark); padding:2px 6px;
+    border-radius:3px; font-size:13.5px;
+  }
+
+  footer{
+    padding:36px 0 48px; border-top:1px solid var(--rule);
+    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--ink-soft);
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  }
+</style>
+</head>
+<body>
+<div class="bg-noise"></div>
+<div class="wrap">
+
+  <header>
+    <div class="brand"><b>humanize-writing</b> / a Claude skill</div>
+    <div class="stamp">free download</div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">for anyone tired of AI-sounding copy</div>
+    <h1>Make Claude write like <em>a person</em>,<br>not a press release.</h1>
+    <p class="sub">A free Claude skill that strips out the robotic tells — the fake enthusiasm, the stacked transitions, the "unlock your potential" filler — and rewrites your drafts so they actually sound like you.</p>
+
+    <div class="manuscript">
+      <div class="line" id="typeLine">In today's fast-paced world, this <span class="strike">game-changing approach</span> will <span class="strike">unlock your potential</span> and <span class="strike">elevate your content to the next level.</span> <span id="insertTarget"></span></div>
+    </div>
+
+    <div class="cta-row">
+      <a class="btn" id="downloadBtn" href="#" download="humanize-writing.skill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 21h16"/></svg>
+        Download the skill
+      </a>
+      <span class="meta">.skill file · 1.6 KB · drop into Claude</span>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>What it actually fixes</h2>
+    <div class="fixes">
+      <div class="fix">
+        <span class="tag">Filler transitions</span>
+        <span class="before">Furthermore, moreover, in conclusion...</span>
+        <span class="after">Cut — most sentences connect fine without them.</span>
+      </div>
+      <div class="fix">
+        <span class="tag">Hollow hype</span>
+        <span class="before">Unlock your potential. Game-changer.</span>
+        <span class="after">Replaced with the specific, actual claim.</span>
+      </div>
+      <div class="fix">
+        <span class="tag">Robotic rhythm</span>
+        <span class="before">Every sentence the same tidy length.</span>
+        <span class="after">Rewritten with real, uneven cadence.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>How to use it</h2>
+    <div class="steps">
+      <div class="step"><div class="num"></div><p>Download the <code>.skill</code> file above.</p></div>
+      <div class="step"><div class="num"></div><p>In Claude, open the <code>+</code> menu in any chat and add it as a Skill (or upload it under Settings → Capabilities).</p></div>
+      <div class="step"><div class="num"></div><p>Turn it on, then paste in any draft — or just ask Claude to write something. It'll catch the robotic tells before they ship.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>made for the "Set up Claude better than 99% of people" video</span>
+    <span>free — no email required</span>
+  </footer>
+
+</div>
+
+<script>
+  const b64 = "UEsDBBQAAAAIAAkf8lzxZGuTvgUAAKoLAAAZAAAAaHVtYW5pemUtd3JpdGluZy9TS0lMTC5tZJ1Wy47cNhC86ysa44PtxWiAvAHntPEjHgSBA3sNO0eu1JLopUiFpGatnHLKBwT5wnxJqpuambURw0Aus7OcJtldXVXNuq4rb0Z+RMM8Gm9/5/o22mx9X7WcmminbIN/RC9ZljnR5b5OYfYtIijz+0wpkM0U2bSJnL1hMp5Mk2fjaOKYgqfbGDJL0D9//E0p48xEMVyHbBvK0fhk5Y60pc5gO/s8zMmaNG5xVEtDcC7c0ojwg5FAHNxZ5zju6HViyoNNCFwo21H+Y5oTRzLpJlEOtBnlUA3SvMlxWhO93G83tOnse911yih4lnXdZ/O6S9GR5chjOJR7Lvd0CLaR6BApDSYCnxU9BJhMHbPDvdl23ZawLdZdiKNxW9nQzc5R6IjHKS80LBPv6NIBTiDU9yhhigFA2gO7hW4H9lITt1KU9kLO4BYZXrvQ0xRSBoSlZfjSmGlFlUdjXdIrBabOxpTrNpouUxN8Bt7YZn1TiuoD8LUKnedDyaKdmxM+H3Xfet2lh9LkTMO7qganqnv0fCUUvVkJVb2S3mt8ZgdgFCPF+YhaARsc69lzNJnbQoLIerbsHenW5kHusn5LrY3cZHLG97Pp/4t8YXatUGKHnO7RFS5vQmQp69rxWFXo4qln7Fut3DHOAe2rmp59yMnPUJIebGbvQnNDS5iBXRB4LRoO5uSVUDhfIPACnwPE+qPgGFqz3E9QAfozodoWyUfXbh4ijVfZNNr8k17kx3bF0LQt+QCSo4gHm2dzxAVxRJly9M/4K9yT75dta0vCbpH/91440DgUF7xe9AKRvwE/21kBf+C251qIsJTjpyGaJF+sTxmiFwa/m9H8ZJbCe1Ub2l3TLxw7dAf0Tcs4MrrfAKnEQjo0E1Ywo1eiGu3x7LgOXZ2HyAyFgs8oZp8BCWorl7zdAkEs/Kq5Pg5xCsKSOpkOvb/GiaIY0P5uemniBuU0W601MqTTcoYocMTTsW5NGuqBzWE5pXaEFQItjJSqEmwSDfM92Kf5DoBkVFY9BxvQVrESm6vqjYg18plW6PQDyO+40KHk4Si+h2D4NAEj3AE7m0xKnB5V1Rc7urh4POeC6LntqTFdF5xIcHdxQU/YSUH/u+mycCXFJmPbDYG94o9yJ1wFdgghztaLBXlm8M3AK3ovbrOjn/EpAGuGR/c9Y4hLvIizw34VbSjVjJDil1LdT9DMUUzif4VcnKSuzetP6ahHH+pmgOJLeQAAKmSNPOlMt739rNaKwHQwFfjB4qOSdvTUCqTUrGmLgx6NSD1Iji5usz2RjBoYk1T4lVT4yiwFlOOvevJWCS3rB9PP+IRVoRVa9pWOs0m9f1CsZZ/xoiI7YvkAZAFkE0ZOyPzPvzTnW+Wr5nI3UHh6jeEibjU3gw4BKQc2ZDsBidrg72e68eEWOX8tOf+AWX5TRqIyXNJ6yRDukb6DwUwbQsx3eq0Ii3MGBGCCph3tMdrEN86Ct+ljIWlCJWoy0fTRTAOpC4PphqbZN8Mi59UOJIpbAIZQm5HrN5LrkxjKQNnYT/iEsLAYDRBGJYJIsqN1Jn7kOJPJmSOsY9UAZgZCkRZqBqayEbCxkRALb1qnXfWtUpm5JFLGDq5ex5C+EATCvepkWWd3Y5K2aks3slO84GRdclMHMEbgVnC8s7E8IGRj6Zz171RjxoG9DZ4pI4BK2HZ1HuYStyk3Fq4rNhu1tuOj7UzRUgGEImh+EHS5322q6jup96V4K+AQSbswt/RAspXEHq7FmnPfdQZLEkJa3SKujO9oLBIZsTLISwIoiBR0pG5XA13fYPKpx5Qx/mLO0wyn/dGub7ESjOtOYlpxA8Fsb2VCD8jYQJ7o4Hn0iAPgcmmCDk/MgRYHbHX+FLDFoSc4Nke9y5R3bPDFsuUhIb6RFyf4iysB/CfaGxnLgAE9EdaiZlWpqK4Etkeq6cPu+0Ldlp2Vd1d5Vr2XmQ9t7ap/AVBLAQIUAxQAAAAIAAkf8lzxZGuTvgUAAKoLAAAZAAAAAAAAAAAAAACkgQAAAABodW1hbml6ZS13cml0aW5nL1NLSUxMLm1kUEsFBgAAAAABAAEARwAAAPUFAAAAAA==";
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], {type: "application/zip"});
+  const url = URL.createObjectURL(blob);
+  document.getElementById('downloadBtn').setAttribute('href', url);
+
+  const target = document.getElementById('insertTarget');
+  const finalText = "Honestly, this actually works.";
+  let i = 0;
+  function typeChar(){
+    if(i <= finalText.length){
+      target.innerHTML = '<span class="insert">' + finalText.slice(0, i) + '</span><span class="caret"></span>';
+      i++;
+      setTimeout(typeChar, 45);
+    } else {
+      target.innerHTML = '<span class="insert">' + finalText + '</span><span class="caret"></span>';
+    }
+  }
+  setTimeout(typeChar, 900);
+</script>
+
+</body>
+</html>
